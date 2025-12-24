@@ -1,0 +1,114 @@
+version: '3.8'
+
+services:
+  api-gateway:
+    build: ./api_gateway
+    container_name: api-gateway
+    ports:
+      - "8000:8000"
+    depends_on:
+      - auth-service
+      - menu-service
+      - order-service
+      - payment-service
+      - delivery-service
+      - location-service
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  auth-service:
+    build: ./auth_and_user
+    container_name: auth-service
+    ports:
+      - "8002:8002"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://host.docker.internal:27017/}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  menu-service:
+    build: ./res_and_menu
+    container_name: menu-service
+    ports:
+      - "8003:8003"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://host.docker.internal:27017/}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  order-service:
+    build: ./order_service
+    container_name: order-service
+    ports:
+      - "8004:8004"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://host.docker.internal:27017/}
+      - AUTH_SERVICE_URL=http://auth-service:8002
+      - MENU_SERVICE_URL=http://menu-service:8003
+      - PAYMENT_SERVICE_URL=http://payment-service:8005
+      - DELIVERY_SERVICE_URL=http://delivery-service:8006
+    depends_on:
+      - auth-service
+      - menu-service
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  payment-service:
+    build: ./payment
+    container_name: payment-service
+    ports:
+      - "8005:8005"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://host.docker.internal:27017/}
+      - ORDER_SERVICE_URL=http://order-service:8004
+    depends_on:
+      - order-service
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  delivery-service:
+    build: ./delivery_service
+    container_name: delivery-service
+    ports:
+      - "8006:8006"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://host.docker.internal:27017/}
+      - ORDER_SERVICE_URL=http://order-service:8004
+    depends_on:
+      - order-service
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  location-service:
+    build: ./location_service
+    container_name: location-service
+    ports:
+      - "8007:8006"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://host.docker.internal:27017/}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: restaurant-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_GATEWAY_URL=http://localhost:8000
+    depends_on:
+      - api-gateway
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+networks:
+  microservices-network:
+    driver: bridge
